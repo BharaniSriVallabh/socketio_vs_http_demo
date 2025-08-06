@@ -1,0 +1,1158 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Real HTTP vs Socket.io Multiplayer Comparison</title>
+    <script src="https://cdn.jsdelivr.net/npm/phaser@3.70.0/dist/phaser.min.js"></script>
+    <script src="https://cdn.socket.io/4.7.4/socket.io.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #2c3e50 0%, #34495e 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: white;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 15px;
+            backdrop-filter: blur(10px);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #e74c3c 0%, #c0392b 100%);
+            color: white;
+            padding: 25px;
+            text-align: center;
+        }
+
+        .server-config {
+            padding: 20px;
+            background: rgba(0, 0, 0, 0.3);
+            text-align: center;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .server-input {
+            padding: 10px;
+            margin: 5px;
+            border: none;
+            border-radius: 5px;
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+            backdrop-filter: blur(5px);
+        }
+
+        .server-input::placeholder {
+            color: rgba(255, 255, 255, 0.7);
+        }
+
+        .comparison-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 25px;
+            padding: 25px;
+        }
+
+        .protocol-section {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: 25px;
+            border: 2px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .protocol-title {
+            padding: 12px;
+            border-radius: 8px;
+            color: white;
+            font-size: 1.4em;
+            font-weight: bold;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .http-title {
+            background: linear-gradient(135deg, #e74c3c, #c0392b);
+        }
+
+        .socketio-title {
+            background: linear-gradient(135deg, #27ae60, #229954);
+        }
+
+        .game-area {
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-radius: 8px;
+            margin: 20px auto;
+            background: #000;
+            position: relative;
+        }
+
+        .controls {
+            margin: 20px 0;
+            text-align: center;
+        }
+
+        .btn {
+            padding: 12px 24px;
+            margin: 8px;
+            border: none;
+            border-radius: 25px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #27ae60, #229954);
+            color: white;
+            box-shadow: 0 4px 15px rgba(39, 174, 96, 0.3);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(39, 174, 96, 0.4);
+        }
+
+        .btn-secondary {
+            background: linear-gradient(135deg, #95a5a6, #7f8c8d);
+            color: white;
+        }
+
+        .btn-danger {
+            background: linear-gradient(135deg, #e74c3c, #c0392b);
+            color: white;
+        }
+
+        .metrics-panel {
+            background: rgba(0, 0, 0, 0.4);
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            border-radius: 10px;
+            padding: 20px;
+            margin-top: 20px;
+            backdrop-filter: blur(10px);
+        }
+
+        .metrics-panel h3 {
+            color: #ecf0f1;
+            margin-bottom: 15px;
+            text-align: center;
+            font-size: 1.2em;
+        }
+
+        .metric {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px;
+            margin: 8px 0;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            border-left: 4px solid #3498db;
+        }
+
+        .metric-value {
+            font-weight: bold;
+            color: #e74c3c;
+            font-size: 1.1em;
+        }
+
+        .metric-good {
+            color: #27ae60;
+        }
+
+        .status {
+            padding: 12px;
+            border-radius: 8px;
+            margin: 15px 0;
+            font-weight: bold;
+            text-align: center;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .status-connected {
+            background: linear-gradient(135deg, #27ae60, #229954);
+            color: white;
+            box-shadow: 0 4px 15px rgba(39, 174, 96, 0.3);
+        }
+
+        .status-disconnected {
+            background: linear-gradient(135deg, #e74c3c, #c0392b);
+            color: white;
+            box-shadow: 0 4px 15px rgba(231, 76, 60, 0.3);
+        }
+
+        .status-connecting {
+            background: linear-gradient(135deg, #f39c12, #e67e22);
+            color: white;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.7;
+            }
+
+            100% {
+                opacity: 1;
+            }
+        }
+
+        .comparison-summary {
+            grid-column: 1 / -1;
+            background: linear-gradient(135deg, #8e44ad 0%, #9b59b6 100%);
+            color: white;
+            padding: 30px;
+            border-radius: 15px;
+            text-align: center;
+            margin-top: 25px;
+            box-shadow: 0 10px 30px rgba(142, 68, 173, 0.3);
+        }
+
+        .summary-stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 20px;
+            margin-top: 25px;
+        }
+
+        .stat-card {
+            background: rgba(255, 255, 255, 0.15);
+            padding: 20px;
+            border-radius: 12px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            transition: transform 0.3s ease;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-5px);
+        }
+
+        .stat-value {
+            font-size: 2.2em;
+            font-weight: bold;
+            margin-bottom: 8px;
+            text-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+        }
+
+        .stat-label {
+            font-size: 0.9em;
+            opacity: 0.9;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .player-list {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 15px;
+            border-radius: 8px;
+            margin: 10px 0;
+        }
+
+        .player-item {
+            padding: 8px;
+            margin: 5px 0;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 5px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .connection-info {
+            background: rgba(52, 152, 219, 0.2);
+            padding: 15px;
+            border-radius: 8px;
+            margin: 15px 0;
+            border-left: 4px solid #3498db;
+        }
+
+        .error-message {
+            background: rgba(231, 76, 60, 0.2);
+            color: #e74c3c;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 15px 0;
+            border-left: 4px solid #e74c3c;
+        }
+
+        .performance-graph {
+            height: 100px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 8px;
+            margin: 15px 0;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .latency-bar {
+            position: absolute;
+            bottom: 0;
+            width: 2px;
+            background: linear-gradient(to top, #e74c3c, #f39c12, #27ae60);
+            transition: height 0.3s ease;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🚀 Real HTTP vs Socket.io Performance Comparison</h1>
+            <p>Live multiplayer Phaser game with actual server communication</p>
+        </div>
+
+        <div class="server-config">
+            <h3>🔧 Server Configuration</h3>
+            <input type="text" class="server-input" id="serverUrl"
+                placeholder="Server URL (e.g., http://localhost:3000)" value="http://localhost:3000">
+            <button class="btn btn-primary" onclick="testConnection()">Test Connection</button>
+            <div id="connectionStatus" class="connection-info" style="display: none;"></div>
+        </div>
+
+        <div class="comparison-container">
+            <!-- HTTP Version -->
+            <div class="protocol-section">
+                <div class="protocol-title http-title">📡 HTTP REST API</div>
+                <div id="httpStatus" class="status status-disconnected">Disconnected</div>
+
+                <div id="httpGame" class="game-area"></div>
+
+                <div class="controls">
+                    <button class="btn btn-primary" id="starthttp" onclick="startHTTPGame()">Start HTTP Game</button>
+                    <button class="btn btn-secondary" onclick="resetGame('http')">Reset</button>
+                    <button class="btn btn-danger" onclick="disconnectHTTP()">Disconnect</button>
+                </div>
+
+                <!-- <div class="player-list">
+                    <h4>🎮 HTTP Players</h4>
+                    <div id="httpPlayerList"></div>
+                </div> -->
+
+                <div class="performance-graph" id="httpGraph"></div>
+
+                <div class="metrics-panel">
+                    <h3>📊 HTTP Performance Metrics</h3>
+                    <div class="metric">
+                        <span>Average Latency:</span>
+                        <span class="metric-value" id="httpLatency">0ms</span>
+                    </div>
+                    <div class="metric">
+                        <span>Request Response:</span>
+                        <span class="metric-value" id="httpResponse">0ms</span>
+                    </div>
+                    <div class="metric">
+                        <span>Total Requests:</span>
+                        <span class="metric-value" id="httpRequests">0</span>
+                    </div>
+                    <div class="metric">
+                        <span>Failed Requests:</span>
+                        <span class="metric-value" id="httpErrors">0</span>
+                    </div>
+                    <div class="metric">
+                        <span>Connected Players:</span>
+                        <span class="metric-value" id="httpPlayers">0</span>
+                    </div>
+                    <div class="metric">
+                        <span>Server Load:</span>
+                        <span class="metric-value" id="httpLoad">0%</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Socket.io Version -->
+            <div class="protocol-section">
+                <div class="protocol-title socketio-title">⚡ Socket.io WebSocket</div>
+                <div id="socketStatus" class="status status-disconnected">Disconnected</div>
+
+                <div id="socketGame" class="game-area"></div>
+
+                <div class="controls">
+                    <button class="btn btn-primary" id="startSocket" onclick="startSocketGame()">Start Socket.io
+                        Game</button>
+                    <button class="btn btn-secondary" onclick="resetGame('socket')">Reset</button>
+                    <button class="btn btn-danger" onclick="disconnectSocket()">Disconnect</button>
+                </div>
+
+                <!-- <div class="player-list">
+                    <h4>🎮 Socket.io Players</h4>
+                    <div id="socketPlayerList"></div>
+                </div> -->
+
+                <div class="performance-graph" id="socketGraph"></div>
+
+                <div class="metrics-panel">
+                    <h3>📊 Socket.io Performance Metrics</h3>
+                    <div class="metric">
+                        <span>Average Latency:</span>
+                        <span class="metric-value metric-good" id="socketLatency">0ms</span>
+                    </div>
+                    <div class="metric">
+                        <span>Event Response:</span>
+                        <span class="metric-value metric-good" id="socketResponse">0ms</span>
+                    </div>
+                    <div class="metric">
+                        <span>Total Events:</span>
+                        <span class="metric-value" id="socketEvents">0</span>
+                    </div>
+                    <div class="metric">
+                        <span>Connection Uptime:</span>
+                        <span class="metric-value metric-good" id="socketUptime">00:00</span>
+                    </div>
+                    <div class="metric">
+                        <span>Connected Players:</span>
+                        <span class="metric-value" id="socketPlayers">0</span>
+                    </div>
+                    <div class="metric">
+                        <span>Real-time Sync:</span>
+                        <span class="metric-value metric-good" id="socketSync">100%</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Live Performance Comparison -->
+            <div class="comparison-summary">
+                <h2>📈 Live Performance Analysis</h2>
+                <div class="summary-stats">
+                    <div class="stat-card">
+                        <div class="stat-value" id="latencyImprovement">0%</div>
+                        <div class="stat-label">Latency Improvement</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value" id="responseImprovement">0%</div>
+                        <div class="stat-label">Response Time Improvement</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value" id="throughputRatio">0x</div>
+                        <div class="stat-label">Throughput Advantage</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value" id="overallWinner">Socket.io</div>
+                        <div class="stat-label">Performance Winner</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Real server configuration
+        let serverUrl = 'http://localhost:3000';
+        let socket = null;
+        let httpGame, socketGame;
+        let httpScene, socketScene;
+
+        // Real performance tracking
+        let httpMetrics = {
+            latency: [],
+            responses: [],
+            requests: 0,
+            errors: 0,
+            startTime: null,
+            players: new Set(),
+            serverLoad: 0
+        };
+
+        let socketMetrics = {
+            latency: [],
+            responses: [],
+            events: 0,
+            startTime: null,
+            players: new Set(),
+            connectionUptime: 0,
+            syncAccuracy: 100
+        };
+
+        // Real connection states
+        let httpConnected = false;
+        let socketConnected = false;
+        let playerId = 'player_' + Math.random().toString(36).substr(2, 9);
+
+        // Game configurations
+        const gameConfig = {
+            width: 400,
+            height: 400,
+            backgroundColor: '#2c3e50',
+            scene: {
+                preload: preload,
+                create: create
+            }
+        };
+
+        // Phaser game functions
+        function preload() {
+            // Create chess pieces textures
+            const graphics = this.add.graphics();
+
+            // White pieces
+            graphics.fillStyle(0xffffff);
+            graphics.fillCircle(16, 16, 14);
+            graphics.generateTexture('white-piece', 32, 32);
+            graphics.clear();
+
+            // Black pieces
+            graphics.fillStyle(0x333333);
+            graphics.fillCircle(16, 16, 14);
+            graphics.generateTexture('black-piece', 32, 32);
+            graphics.clear();
+
+            graphics.destroy();
+        }
+
+        function create() {
+            const scene = this;
+            const isHTTP = scene.game.config.parent === 'httpGame';
+
+            if (isHTTP) {
+                httpScene = scene;
+                createGameBoard(scene, 'http');
+            } else {
+                socketScene = scene;
+                createGameBoard(scene, 'socket');
+            }
+        }
+
+        function createGameBoard(scene, protocol) {
+            scene.board = [];
+            scene.pieces = [];
+
+            // Create 8x8 board
+            for (let row = 0; row < 8; row++) {
+                scene.board[row] = [];
+                for (let col = 0; col < 8; col++) {
+                    const x = col * 50 + 25;
+                    const y = row * 50 + 25;
+
+                    // Board square
+                    const square = scene.add.rectangle(x, y, 48, 48);
+                    const color = (row + col) % 2 === 0 ? 0xf0d9b5 : 0xb58863;
+                    square.setFillStyle(color);
+                    square.setInteractive();
+                    square.setStrokeStyle(2, 0x8b4513);
+
+                    scene.board[row][col] = square;
+
+                    // Add initial pieces (simplified chess setup)
+                    if (row < 2 || row > 5) {
+                        const piece = scene.add.image(x, y, row < 2 ? 'black-piece' : 'white-piece');
+                        piece.setScale(0.8);
+                        scene.pieces.push(piece);
+                    }
+
+                    // Real move handler with server communication
+                    square.on('pointerdown', () => handleRealMove(protocol, row, col));
+                }
+            }
+
+            // Add coordinates
+            scene.add.text(10, 10, `${protocol.toUpperCase()} - Player: ${playerId.substr(0, 8)}`, {
+                fontSize: '12px',
+                fill: '#ffffff'
+            });
+        }
+
+        // Real server communication functions
+        async function testConnection() {
+            const url = document.getElementById('serverUrl').value;
+            const statusDiv = document.getElementById('connectionStatus');
+            statusDiv.style.display = 'block';
+            statusDiv.innerHTML = '🔄 Testing connection...';
+            statusDiv.className = 'connection-info';
+
+            try {
+                const response = await fetch(`${url}/api/health`, {
+                    method: 'GET',
+                    timeout: 5000
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    serverUrl = url;
+                    statusDiv.innerHTML = `✅ Server connected! Status: ${data.status} | Uptime: ${data.uptime}`;
+                    statusDiv.className = 'connection-info';
+                } else {
+                    throw new Error(`Server returned ${response.status}`);
+                }
+            } catch (error) {
+                statusDiv.innerHTML = `❌ Connection failed: ${error.message}. Make sure server is running.`;
+                statusDiv.className = 'error-message';
+
+                // Show instruction for starting server
+                setTimeout(() => {
+                    statusDiv.innerHTML += `<br><br>📋 <strong>To start the server:</strong><br>
+                    1. Create server.js with Express + Socket.io<br>
+                    2. Run: npm install express socket.io cors<br>
+                    3. Run: node server.js<br>
+                    4. Server should run on port 3000`;
+                }, 2000);
+            }
+        }
+
+        async function startHTTPGame() {
+            if (!serverUrl) {
+                alert('Please configure server URL first');
+                return;
+            }
+            const httpButton = document.getElementById('starthttp');
+            httpButton.disabled = true; // Disable button to prevent multiple clicks
+            // httpButton.innerHTML = 'Starting HTTP Game...';
+            httpButton.hidden = true;
+
+            updateStatus('http', 'connecting');
+
+            try {
+                // Real HTTP connection to server
+                const response = await fetch(`${serverUrl}/api/game/join`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        playerId: playerId,
+                        protocol: 'http',
+                        gameType: 'chess'
+                    })
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+
+                    // Initialize HTTP game
+                    if (httpGame) httpGame.destroy(true);
+                    httpGame = new Phaser.Game({
+                        ...gameConfig,
+                        parent: 'httpGame'
+                    });
+
+                    httpConnected = true;
+                    httpMetrics.startTime = Date.now();
+                    updateStatus('http', 'connected');
+
+                    // Start real performance monitoring
+                    startHTTPPolling();
+
+                    console.log('HTTP Game started:', data);
+                } else {
+                    throw new Error('Failed to join HTTP game');
+                }
+            } catch (error) {
+                console.error('HTTP connection error:', error);
+                updateStatus('http', 'disconnected');
+                showError('HTTP connection failed. Is the server running?');
+            }
+        }
+
+        async function startSocketGame() {
+            if (!serverUrl) {
+                alert('Please configure server URL first');
+                return;
+            }
+
+            const socketbutton = document.getElementById('startSocket');
+            socketbutton.disabled = true; // Disable button to prevent multiple clicks
+            // httpButton.innerHTML = 'Starting HTTP Game...';
+            socketbutton.hidden = true;
+
+            updateStatus('socket', 'connecting');
+
+            try {
+                // Real Socket.io connection
+                socket = io(serverUrl, {
+                    transports: ['websocket', 'polling'],
+                    timeout: 5000
+                });
+
+                socket.on('connect', () => {
+                    console.log('Socket.io connected:', socket.id);
+                    setupSocketListeners();
+                    // Join game room
+                    socket.emit('joinGame', {
+                        playerId: playerId,
+                        gameType: 'chess'
+                    });
+
+                    // Initialize Socket.io game
+                    if (socketGame) socketGame.destroy(true);
+                    socketGame = new Phaser.Game({
+                        ...gameConfig,
+                        parent: 'socketGame'
+                    });
+
+                    socketConnected = true;
+                    socketMetrics.startTime = Date.now();
+                    updateStatus('socket', 'connected');
+
+                    // Start real-time event listeners
+
+                    // Start uptime counter
+                    startSocketUptime();
+                });
+
+                socket.on('connect_error', (error) => {
+                    console.error('Socket.io connection error:', error);
+                    updateStatus('socket', 'disconnected');
+                    showError('Socket.io connection failed. Is the server running?');
+                });
+
+                socket.on('disconnect', () => {
+                    socketConnected = false;
+                    updateStatus('socket', 'disconnected');
+                });
+
+            } catch (error) {
+                console.error('Socket.io error:', error);
+                updateStatus('socket', 'disconnected');
+                showError('Socket.io connection failed');
+            }
+        }
+
+        function setupSocketListeners() {
+            socket.on('gameUpdate', (data) => {
+                const responseTime = Date.now() - data.timestamp;
+                socketMetrics.responses.push(responseTime);
+                socketMetrics.events++;
+
+                // Update game board with real server data
+                updateGameBoard('socket', data);
+            });
+
+            socket.on('playerJoined', (data) => {
+                // If server sends full player list, prefer that
+
+                socketMetrics.players.add(data.playerId);
+                updatePlayerList('socket');
+            });
+
+            socket.on('playerLeft', (data) => {
+                socketMetrics.players.delete(data.playerId);
+                updatePlayerList('socket');
+            });
+
+            socket.on('latencyTest', (data) => {
+                const latency = Date.now() - data.timestamp;
+                socketMetrics.latency.push(latency);
+
+                // Send response back to server
+                socket.emit('latencyResponse', {
+                    originalTimestamp: data.timestamp,
+                    playerId: playerId
+                });
+            });
+        }
+
+        function startHTTPPolling() {
+            const pollInterval = setInterval(async () => {
+                if (!httpConnected) {
+                    clearInterval(pollInterval);
+                    return;
+                }
+                const startTime = Date.now();
+                try {
+                    // Real HTTP request to server
+                    const response = await fetch(`${serverUrl}/api/game/state`, {
+                        method: 'GET',
+                        headers: {
+                            'X-Player-ID': playerId
+                        }
+                    });
+
+                    if (response.ok) {
+                        const data = await response.json();
+                        const responseTime = Date.now() - startTime;
+
+                        httpMetrics.latency.push(responseTime);
+                        httpMetrics.requests++;
+                        httpMetrics.serverLoad = data.serverLoad || 0;
+
+                        // Update game with server state
+                        updateGameBoard('http', data);
+
+                        // Update player list
+                        if (data.players) {
+                            httpMetrics.players = new Set(data.players);
+                            updatePlayerList('http');
+                        }
+                    } else {
+                        httpMetrics.errors++;
+                    }
+                } catch (error) {
+                    httpMetrics.errors++;
+                    console.error('HTTP polling error:', error);
+                }
+            }, 100); // Poll every 100ms for real-time feel
+        }
+
+        async function handleRealMove(protocol, row, col) {
+            const startTime = Date.now();
+
+            if (protocol === 'http' && httpConnected) {
+                try {
+                    const response = await fetch(`${serverUrl}/api/game/move`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-Player-ID': playerId
+                        },
+                        body: JSON.stringify({
+                            row: row,
+                            col: col,
+                            timestamp: startTime
+                        })
+                    });
+
+                    if (response.ok) {
+                        const data = await response.json();
+                        const responseTime = Date.now() - startTime;
+                        httpMetrics.responses.push(responseTime);
+
+                        // Update game board
+                        updateGameBoard('http', data);
+                    } else {
+                        httpMetrics.errors++;
+                    }
+                } catch (error) {
+                    httpMetrics.errors++;
+                    console.error('HTTP move error:', error);
+                }
+            } else if (protocol === 'socket' && socketConnected && socket) {
+                // Real Socket.io event
+                socket.emit('makeMove', {
+                    row: row,
+                    col: col,
+                    playerId: playerId,
+                    timestamp: startTime
+                });
+
+                // Track the event
+                socketMetrics.events++;
+            }
+        }
+
+        function updateGameBoard(protocol, gameData) {
+            // Update the visual game board with real server data
+            const scene = protocol === 'http' ? httpScene : socketScene;
+
+            if (scene && gameData.board) {
+                // Only clear and redraw pieces, not the board squares
+                if (scene.pieces) {
+                    scene.pieces.forEach(piece => {
+                        if (piece && piece.destroy) piece.destroy();
+                    });
+                }
+                scene.pieces = [];
+
+                // Redraw pieces from server data
+                gameData.board.forEach((row, rowIndex) => {
+                    row.forEach((cell, colIndex) => {
+                        if (cell) {
+                            const x = colIndex * 50 + 25;
+                            const y = rowIndex * 50 + 25;
+                            const piece = scene.add.image(x, y, cell.type);
+                            piece.setScale(0.8);
+                            scene.pieces.push(piece);
+                        }
+                    });
+                });
+            }
+        }
+
+        function updateStatus(protocol, status) {
+            const statusElement = document.getElementById(protocol + 'Status');
+            statusElement.className = 'status status-' + status;
+
+            switch (status) {
+                case 'connected':
+                    statusElement.textContent = '🟢 Connected';
+                    break;
+                case 'connecting':
+                    statusElement.textContent = '🟡 Connecting...';
+                    break;
+                case 'disconnected':
+                    statusElement.textContent = '🔴 Disconnected';
+                    break;
+            }
+        }
+
+        function updatePlayerList(protocol) {
+            const playerList = document.getElementById(protocol + 'PlayerList');
+            const players = protocol === 'http' ? httpMetrics.players : socketMetrics.players;
+
+            playerList.innerHTML = '';
+            players.forEach(player => {
+                const playerDiv = document.createElement('div');
+                playerDiv.className = 'player-item';
+                playerDiv.innerHTML = `
+                    <span>👤 ${player.substr(0, 8)}...</span>
+                    <span class="metric-good">●</span>
+                `;
+                playerList.appendChild(playerDiv);
+            });
+        }
+
+        function showError(message) {
+            const errorDiv = document.createElement('div');
+            errorDiv.className = 'error-message';
+            errorDiv.innerHTML = `❌ ${message}`;
+
+            // Show error temporarily
+            document.querySelector('.comparison-container').insertBefore(errorDiv, document.querySelector('.comparison-summary'));
+
+            setTimeout(() => {
+                if (errorDiv.parentNode) {
+                    errorDiv.parentNode.removeChild(errorDiv);
+                }
+            }, 5000);
+        }
+
+        function startSocketUptime() {
+            const uptimeInterval = setInterval(() => {
+                if (!socketConnected) {
+                    clearInterval(uptimeInterval);
+                    return;
+                }
+
+                const uptime = Math.floor((Date.now() - socketMetrics.startTime) / 1000);
+                const minutes = Math.floor(uptime / 60);
+                const seconds = uptime % 60;
+                socketMetrics.connectionUptime = uptime;
+
+                document.getElementById('socketUptime').textContent =
+                    `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+            }, 1000);
+        }
+
+        function resetGame(protocol) {
+            if (protocol === 'http') {
+                httpConnected = false;
+                httpMetrics = { latency: [], responses: [], requests: 0, errors: 0, startTime: null, players: new Set(), serverLoad: 0 };
+                updateStatus('http', 'disconnected');
+                if (httpGame) httpGame.destroy(true);
+
+                // Send reset to server
+                if (serverUrl) {
+                    fetch(`${serverUrl}/api/game/reset`, {
+                        method: 'POST',
+                        headers: { 'X-Player-ID': playerId }
+                    }).then(() => {
+                        httpMetrics.players.delete(playerId);
+                    }).catch(e => console.log('Reset request failed:', e));
+                }
+                const httpButton = document.getElementById('starthttp');
+                httpButton.disabled = false; // Disable button to prevent multiple clicks
+                // httpButton.innerHTML = 'Starting HTTP Game...';
+                httpButton.hidden = false;
+            } else {
+                socketConnected = false;
+                socketMetrics = { latency: [], responses: [], events: 0, startTime: null, players: new Set(), connectionUptime: 0, syncAccuracy: 100 };
+                updateStatus('socket', 'disconnected');
+                if (socketGame) socketGame.destroy(true);
+
+                if (socket) {
+                    socket.emit('resetGame', { playerId: playerId });
+                    socket.disconnect();
+                    socket = null;
+                }
+
+                const socketbutton = document.getElementById('startSocket');
+                socketbutton.disabled = false; // Disable button to prevent multiple clicks
+                // httpButton.innerHTML = 'Starting HTTP Game...';
+                socketbutton.hidden = false;
+            }
+
+            updateAllMetrics();
+        }
+
+        async function disconnectHTTP() {
+            if (httpConnected) {
+                try {
+                    await fetch(`${serverUrl}/api/game/leave`, {
+                        method: 'POST',
+                        headers: { 'X-Player-ID': playerId }
+                    });
+                } catch (e) {
+                    console.log('Leave request failed:', e);
+                }
+                resetGame('http');
+            }
+        }
+
+        function disconnectSocket() {
+            if (socketConnected && socket) {
+                socket.emit('leaveGame', { playerId: playerId });
+                resetGame('socket');
+            }
+        }
+
+        function updateAllMetrics() {
+            // Update HTTP metrics
+            const avgHttpLatency = httpMetrics.latency.length > 0
+                ? Math.round(httpMetrics.latency.reduce((a, b) => a + b, 0) / httpMetrics.latency.length)
+                : 0;
+            const avgHttpResponse = httpMetrics.responses.length > 0
+                ? Math.round(httpMetrics.responses.reduce((a, b) => a + b, 0) / httpMetrics.responses.length)
+                : 0;
+
+            document.getElementById('httpLatency').textContent = `${avgHttpLatency}ms`;
+            document.getElementById('httpResponse').textContent = `${avgHttpResponse}ms`;
+            document.getElementById('httpRequests').textContent = httpMetrics.requests;
+            document.getElementById('httpErrors').textContent = httpMetrics.errors;
+            document.getElementById('httpPlayers').textContent = httpMetrics.players.size;
+            document.getElementById('httpLoad').textContent = `${httpMetrics.serverLoad}%`;
+
+            // Update Socket.io metrics
+            const avgSocketLatency = socketMetrics.latency.length > 0
+                ? Math.round(socketMetrics.latency.reduce((a, b) => a + b, 0) / socketMetrics.latency.length)
+                : 0;
+            const avgSocketResponse = socketMetrics.responses.length > 0
+                ? Math.round(socketMetrics.responses.reduce((a, b) => a + b, 0) / socketMetrics.responses.length)
+                : 0;
+
+            document.getElementById('socketLatency').textContent = `${avgSocketLatency}ms`;
+            document.getElementById('socketResponse').textContent = `${avgSocketResponse}ms`;
+            document.getElementById('socketEvents').textContent = socketMetrics.events;
+            document.getElementById('socketPlayers').textContent = socketMetrics.players.size;
+            document.getElementById('socketSync').textContent = `${socketMetrics.syncAccuracy}%`;
+
+            // Update comparison metrics
+            const latencyImprovement = avgHttpLatency > 0 && avgSocketLatency > 0
+                ? Math.round(((avgHttpLatency - avgSocketLatency) / avgHttpLatency) * 100)
+                : 0;
+            const responseImprovement = avgHttpResponse > 0 && avgSocketResponse > 0
+                ? Math.round(((avgHttpResponse - avgSocketResponse) / avgHttpResponse) * 100)
+                : 0;
+            const throughputRatio = httpMetrics.requests > 0 ?
+                Math.round((socketMetrics.events / httpMetrics.requests) * 10) / 10 : 0;
+
+            const reliability = socketConnected && httpConnected ?
+                Math.round(((socketMetrics.events - httpMetrics.errors) / Math.max(socketMetrics.events, 1)) * 100) : 0;
+
+            document.getElementById('latencyImprovement').textContent = `${latencyImprovement}%`;
+            document.getElementById('responseImprovement').textContent = `${responseImprovement}%`;
+            document.getElementById('throughputRatio').textContent = `${throughputRatio}×`;
+            document.getElementById('reliabilityScore').textContent = `${reliability}%`;
+
+            // Determine winner
+            const socketScore = (latencyImprovement + responseImprovement + (throughputRatio * 10)) / 3;
+            document.getElementById('overallWinner').textContent = socketScore > 50 ? 'Socket.io' : 'HTTP';
+
+            // Update performance graphs
+            updatePerformanceGraphs();
+        }
+
+        function updatePerformanceGraphs() {
+            // HTTP graph
+            const httpGraph = document.getElementById('httpGraph');
+            const socketGraph = document.getElementById('socketGraph');
+
+            // Clear existing bars
+            httpGraph.innerHTML = '';
+            socketGraph.innerHTML = '';
+
+            // Add latency bars for HTTP
+            const httpLatencies = httpMetrics.latency.slice(-20); // Last 20 measurements
+            httpLatencies.forEach((latency, index) => {
+                const bar = document.createElement('div');
+                bar.className = 'latency-bar';
+                bar.style.left = `${index * 3}px`;
+                bar.style.height = `${Math.min((latency / 200) * 100, 100)}%`;
+                bar.style.backgroundColor = latency > 100 ? '#e74c3c' : latency > 50 ? '#f39c12' : '#27ae60';
+                httpGraph.appendChild(bar);
+            });
+
+            // Add latency bars for Socket.io
+            const socketLatencies = socketMetrics.latency.slice(-20); // Last 20 measurements
+            socketLatencies.forEach((latency, index) => {
+                const bar = document.createElement('div');
+                bar.className = 'latency-bar';
+                bar.style.left = `${index * 3}px`;
+                bar.style.height = `${Math.min((latency / 200) * 100, 100)}%`;
+                bar.style.backgroundColor = latency > 100 ? '#e74c3c' : latency > 50 ? '#f39c12' : '#27ae60';
+                socketGraph.appendChild(bar);
+            });
+        }
+
+        // Auto-update metrics every second
+        setInterval(updateAllMetrics, 1000);
+
+        // Simulate server latency tests every 2 seconds for connected protocols
+        setInterval(() => {
+            if (httpConnected) {
+                // HTTP ping test
+                const startTime = Date.now();
+                fetch(`${serverUrl}/api/ping`)
+                    .then(() => {
+                        const latency = Date.now() - startTime;
+                        httpMetrics.latency.push(latency);
+                    })
+                    .catch(() => httpMetrics.errors++);
+            }
+
+            if (socketConnected && socket) {
+                // Socket.io ping test
+                const startTime = Date.now();
+                socket.emit('ping', { timestamp: startTime });
+
+                socket.once('pong', (data) => {
+                    const latency = Date.now() - data.timestamp;
+                    socketMetrics.latency.push(latency);
+                });
+            }
+        }, 2000);
+
+        // Initialize server URL from input
+        document.getElementById('serverUrl').addEventListener('change', (e) => {
+            serverUrl = e.target.value;
+        });
+
+        // Show initial instructions
+        window.addEventListener('load', () => {
+            setTimeout(() => {
+                const instructionDiv = document.createElement('div');
+                instructionDiv.className = 'connection-info';
+                instructionDiv.innerHTML = `
+                    <h4>🚀 Getting Started:</h4>
+                    <p>1. Click "Test Connection" to verify server availability</p>
+                    <p>2. Start both HTTP and Socket.io games to compare performance</p>
+                    <p>3. Click on game boards to generate real server communication</p>
+                    <p>4. Watch live metrics showing actual latency and throughput differences</p>
+                `;
+
+                document.querySelector('.server-config').appendChild(instructionDiv);
+
+                // Auto-hide after 10 seconds
+                setTimeout(() => {
+                    if (instructionDiv.parentNode) {
+                        instructionDiv.style.opacity = '0';
+                        instructionDiv.style.transition = 'opacity 2s';
+                        setTimeout(() => {
+                            if (instructionDiv.parentNode) {
+                                instructionDiv.parentNode.removeChild(instructionDiv);
+                            }
+                        }, 2000);
+                    }
+                }, 10000);
+            }, 1000);
+        });
+
+    </script>
+</body>
+
+</html>
